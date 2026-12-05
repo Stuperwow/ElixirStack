@@ -267,6 +267,8 @@ if C_Container and C_Container.UseContainerItem then hooksecurefunc(C_Container,
 -- Tooltips
 ------------------------------------------------------------------------
 
+local expandTip, expandName -- the tooltip (and item) whose clash list Shift can expand
+
 local function AddTooltipLines(tt, name)
 	if not name or not db or db.noTooltip then return end
 	local e = BY_NAME[name:lower()]
@@ -288,6 +290,8 @@ local function AddTooltipLines(tt, name)
 		end
 		if #clashes > 0 then
 			local LIMIT = 6
+			-- Remember that this tooltip has a list Shift can expand (see MODIFIER_STATE_CHANGED).
+			if #clashes > LIMIT then expandTip, expandName = tt, name end
 			if IsShiftKeyDown() or #clashes <= LIMIT then
 				tt:AddLine("Doesn't stack with: " .. table.concat(clashes, ", "), 1, 0.45, 0.45, true)
 			else
@@ -311,6 +315,14 @@ local function AddTooltipLines(tt, name)
 end
 
 local function HookTooltips()
+	-- Forget the expandable tooltip as soon as it's cleared or hidden.
+	for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
+		if tt and tt.HookScript then
+			local function forget(self) if expandTip == self then expandTip, expandName = nil, nil end end
+			pcall(tt.HookScript, tt, "OnTooltipCleared", forget)
+			pcall(tt.HookScript, tt, "OnHide", forget)
+		end
+	end
 	if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
 		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
 			if tt ~= GameTooltip and tt ~= ItemRefTooltip and tt ~= ShoppingTooltip1 then return end
@@ -551,9 +563,16 @@ ev:SetScript("OnEvent", function(self, event, arg1)
 	end
 	if not db then return end
 	if event == "MODIFIER_STATE_CHANGED" then
-		-- Shift pressed/released: redraw the tooltip so the full list shows or hides right away.
-		if (arg1 == "LSHIFT" or arg1 == "RSHIFT") and GameTooltip:IsShown() and GameTooltip.RefreshData then
-			pcall(GameTooltip.RefreshData, GameTooltip)
+		-- Shift pressed/released: redraw the tooltip so the full list shows or hides right away -
+		-- but ONLY when it's one of our elixir/flask tooltips with a "+N more" list. Redrawing any
+		-- other tooltip (units, map pins) from addon code makes the game throw secret-value errors.
+		if (arg1 == "LSHIFT" or arg1 == "RSHIFT") and expandTip == GameTooltip and GameTooltip:IsShown() and GameTooltip.RefreshData then
+			local current = GameTooltip.GetItem and GameTooltip:GetItem()
+			if current and not IsSecret(current) and current == expandName then
+				pcall(GameTooltip.RefreshData, GameTooltip)
+			else
+				expandTip, expandName = nil, nil
+			end
 		end
 		return
 	end

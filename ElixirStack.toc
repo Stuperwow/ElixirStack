@@ -2,7 +2,7 @@
 ## Title: ElixirStack
 ## Notes: Shows which WoW Forever flasks and elixirs stack, on item tooltips and in a planner - and learns from your own buffs. /stack
 ## Author: Tim
-## Version: 1.0.1
+## Version: 1.0.2
 ## SavedVariables: ElixirStackDB
 ## IconTexture: Interface\AddOns\ElixirStack\ElixirStack.tga
 
